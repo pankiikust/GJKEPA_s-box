@@ -11,7 +11,7 @@ To determine the contact point, the barycentric coordinates of the projection of
 You can use it very simply! Just call the `CheckIntersection` function. It returns true if the polyhedra intersect, otherwise false. If true, the contactPoint, penetrationDepth, and contactNormal out parameters are set.
 
 # Use Cases
-most of the time EPA is used for physics-related problem, The difference between this with raycast/shapecasting is how excellent it does at checking intersections, raycast/shapecasting does not work at velocity of 0 but EPA does because it runs continuously but may suffer a slow performance, it is also useful for solving character controller when built-in source failed
+most of the time EPA is used for physics-related problem, The difference between this with raycast/shapecasting is how excellent it does at checking intersections, raycast/shapecasting does not work at velocity of 0 but EPA does because it runs continuously but may suffer a slow performance, it is also useful for solving character controller when built-in source failed to check what collided, This is used in PSC named as "Contact-based Collide and Slide" (CCaS) 
 
 # Usage
 ```csharp
@@ -59,9 +59,9 @@ public sealed class WallTest : GJK_EPA_BCP
 
 Parameters:
 ```
-polyhedron1 - An array of Vector3 representing the vertices of the first polyhedron
+polyhedron1 - An array of Vector3 representing the vertices of the first polyhedron (origin object)
 
-polyhedron2 - An array of Vector3 representing the vertices of the second polyhedron
+polyhedron2 - An array of Vector3 representing the vertices of the second polyhedron (others)
 
 contactPoint - The point of contact between the two polyhedra if an intersection occurs
 
