@@ -15,43 +15,123 @@ most of the time EPA is used for physics-related problem, The difference between
 
 # Usage
 ```csharp
+using System;
 using System.Reflection;
 
 namespace Sandbox;
 
 public sealed class WallTest : GJK_EPA_BCP
 {
-	protected override void OnUpdate()
+
+	public float time_passed = 0f;
+	public ModelRenderer model = null;
+
+	private List<Guid> game_obj_lists = new List<Guid>();
+	private List<Vector3> current_vertex = new List<Vector3>();
+	private Dictionary<Guid, List<Vector3> > cached_vertex = [];
+
+	public List<Vector3> v3_1 = new List<Vector3>();
+	public List<Vector3> v3_2 = new List<Vector3>();
+
+	protected override void OnStart()
 	{
+		base.OnStart();
 
-		var model = GameObject.GetComponent<ModelRenderer>();
+		model = GameObject.GetComponent<ModelRenderer>();
 
-
-		foreach ( ModelRenderer obj in Scene.GetAllComponents<ModelRenderer>() )
+		foreach (Vertex v in model.Model.GetVertices())
 		{
-			var deb_sphere = new Sphere( Vector3.Zero, 5 );
-			var vert = model.Model.GetVertices();
-			var vert2 = obj.Model.GetVertices();
+			current_vertex.Add(v.Position);
+		}
 
-			var v3_1 = new List<Vector3>();
-			var v3_2 = new List<Vector3>();
-
-			foreach ( Vertex v in vert )
+		foreach ( GameObject obj in Scene.GetAllObjects(true) )
+		{
+			var model = obj.GetComponent<ModelRenderer>();
+			if (!game_obj_lists.Contains(Id) && model != null)
 			{
-				var to_world = GameObject.WorldTransform.PointToWorld( v.Position );
+				game_obj_lists.Add( obj.Id );
+			}
+		}
+	}
+
+	private void UpdateVertex()
+	{
+		cached_vertex.Clear();
+		current_vertex.Clear();
+
+		foreach ( Vertex v in model.Model.GetVertices() )
+		{
+			current_vertex.Add( v.Position );
+		}
+
+		foreach ( Guid id in game_obj_lists )
+		{
+			var obj_ref = Scene.Directory.FindByGuid( id );
+			var model = obj_ref.GetComponent<ModelRenderer>();
+			if ( id != GameObject.Id )
+			{
+				cached_vertex.Add( id, new List<Vector3>() );
+				foreach ( Vertex v in model.Model.GetVertices() )
+				{
+					cached_vertex[id].Add( v.Position );
+				}
+			}
+		}
+	}
+
+	private Vector3 Move(Vector3 move_dir)
+	{
+		v3_1.Clear();
+
+		var next_pos = GameObject.WorldPosition + move_dir;
+
+		UpdateVertex();
+
+		if ( current_vertex.Count > 0 && cached_vertex.Count > 0 )
+		{
+			foreach ( Vector3 v in current_vertex )
+			{
+				var to_world = GameObject.WorldTransform.PointToWorld( v );
 				v3_1.Add( to_world );
 			}
 
-			foreach ( Vertex v in vert2 )
+			foreach ( KeyValuePair<Guid, List<Vector3>> src in cached_vertex )
 			{
-				var to_world = obj.WorldTransform.PointToWorld( v.Position );
-				v3_2.Add( to_world );
+				foreach ( Vector3 v in src.Value )
+				{
+					var game_obj_ref = Scene.Directory.FindByGuid( src.Key );
+					var to_world = game_obj_ref.WorldTransform.PointToWorld( v );
+					v3_2.Add( to_world );
+				}
+
+				var intersected = GJK_EPA_BCP.CheckIntersection( v3_1.ToArray(), v3_2.ToArray(), out Vector3 point, out float depth, out Vector3 normal );
+
+				if ( intersected )
+				{
+					next_pos -= normal * (depth + 0.03f);
+				}
+
+
+				DebugOverlay.Normal( point, normal, color: default, 1 / 60f, transform: default, true );
+				v3_2.Clear();
 			}
 
-			Gizmo.Draw.IgnoreDepth = true;
-			GJK_EPA_BCP.CheckIntersection( v3_1.ToArray(), v3_2.ToArray(), out Vector3 point, out float depth, out Vector3 normal );
-			DebugOverlay.Sphere( deb_sphere, Color.Red, 0f, new Transform( point ), true );
-			Gizmo.Draw.Arrow( point, point + normal, 50f, 3f );
+			return next_pos;
+		}
+
+		return Vector3.Zero;
+	} 
+
+	protected override void OnUpdate()
+	{
+		time_passed += Time.Delta;
+
+		if ( time_passed > 1/60f )
+		{
+			time_passed = 0f;
+			var pos = Move(Vector3.Forward * 1f);
+
+			GameObject.WorldPosition = pos;
 		}
 	}
 }
